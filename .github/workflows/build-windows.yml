@@ -1,0 +1,41 @@
+name: Build Studio ON (Windows .exe)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o codigo
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Montar a interface e o icone
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem src/parts/index.html.part* | Sort-Object Name
+          $out = [IO.File]::Create('src/index.html')
+          foreach ($p in $parts) { $b = [IO.File]::ReadAllBytes($p.FullName); $out.Write($b, 0, $b.Length) }
+          $out.Close()
+          $b64 = Get-Content build/icon.png.b64 -Raw
+          [IO.File]::WriteAllBytes('build/icon.png', [Convert]::FromBase64String($b64))
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Gerar executavel Windows
+        run: npm run dist
+
+      - name: Publicar o .exe para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: Studio-ON-Windows
+          path: dist/*.exe
+          if-no-files-found: error
